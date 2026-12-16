@@ -17,7 +17,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Configurar Java 21
         uses: actions/setup-java@v4
@@ -32,7 +31,7 @@ jobs:
 
       - name: Generar proyecto Android con Capacitor
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android
           if [ ! -d "android" ]; then
             npx cap add android
           fi
@@ -41,7 +40,7 @@ jobs:
             const p = "android/app/src/main/AndroidManifest.xml";
             let xml = fs.readFileSync(p, "utf8");
             if (!xml.includes("android.permission.CAMERA")) {
-              xml = xml.replace("<application", "<uses-permission android:name=\"android.permission.CAMERA\" />\n    <application");
+              xml = xml.replace("<application", `<uses-permission android:name="android.permission.CAMERA" />\n    <application`);
               fs.writeFileSync(p, xml, "utf8");
             }
           '
