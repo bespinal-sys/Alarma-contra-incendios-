@@ -1,0 +1,10 @@
+{
+  "name": "Centinela Centro Cívico",
+  "description": "Programa para dispositivos portátiles de detección contra incendios y registro centralizado de incidentes del Centro Cívico.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

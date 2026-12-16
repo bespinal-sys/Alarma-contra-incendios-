@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "Incident": {
+      "title": "Incident",
+      "description": "Registro de activación de alarma o incidente detectado por dispositivo portátil en el Centro Cívico.",
+      "type": "object",
+      "properties": {
+        "incidentCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Código legible del incidente (ej. ALM-849102)"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del operador autenticado que registró el incidente"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nombre del operador o brigadista responsable"
+        },
+        "fechaHora": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$",
+          "description": "Fecha y hora del incidente en formato YYYY-MM-DDTHH:mm"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "Fuego / Humo",
+            "Intrusión / Acceso",
+            "Técnica / Avería",
+            "Médica / Evacuación",
+            "Falsa Alarma"
+          ],
+          "description": "Categoría y severidad de la alarma"
+        },
+        "edificio": {
+          "type": "string",
+          "enum": [
+            "Torre 1",
+            "Torre 2",
+            "Cuerpo bajo A",
+            "Cuerpo bajo B",
+            "Cuerpo bajo C",
+            "Complejo de Sótanos"
+          ],
+          "description": "Edificio o sector del Centro Cívico"
+        },
+        "nivel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Nivel, piso o sótano donde ocurrió la activación"
+        },
+        "ubicacionEspecifica": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Ubicación específica o zona exacta dentro del nivel"
+        },
+        "dispositivoId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Código del dispositivo portátil de detección utilizado"
+        },
+        "lecturaSensor": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Lectura de gas, humo o temperatura registrada por el equipo portátil"
+        },
+        "causaDetectada": {
+          "type": "boolean",
+          "description": "Indica si se logró determinar la causa de activación"
+        },
+        "causaDetalle": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Detalle de la causa identificada"
+        },
+        "problemaSistema": {
+          "type": "boolean",
+          "description": "Indica si se detectó algún problema en el sistema"
+        },
+        "problemaSistemaDetalle": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Detalle del problema detectado en el sistema"
+        },
+        "comunicadoCorrecto": {
+          "type": "boolean",
+          "description": "Indica si se realizó la comunicación al centro/brigada correctamente"
+        },
+        "comunicadoDetalle": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Detalle del comunicado realizado"
+        },
+        "incumplimientoProcedimiento": {
+          "type": "boolean",
+          "description": "Marca de alerta cuando no se cumplió el protocolo establecido"
+        },
+        "incumplimientoDetalle": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Detalle del incumplimiento de procedimiento"
+        },
+        "observaciones": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Notas operativas y condición final del incidente"
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["abierto", "en_revision", "cerrado"],
+          "description": "Estado del flujo operativo del incidente"
+        },
+        "imageCount": {
+          "type": "integer",
+          "description": "Número de evidencias fotográficas almacenadas en la subcolección"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación asignado por el servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de última actualización asignado por el servidor"
+        }
+      },
+      "required": [
+        "incidentCode",
+        "ownerId",
+        "ownerName",
+        "fechaHora",
+        "tipo",
+        "edificio",
+        "nivel",
+        "causaDetectada",
+        "comunicadoCorrecto",
+        "incumplimientoProcedimiento",
+        "observaciones",
+        "estado",
+        "imageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncidentPhoto": {
+      "title": "IncidentPhoto",
+      "description": "Evidencia fotográfica comprimida vinculada a un incidente",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del operador propietario de la evidencia"
+        },
+        "incidentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID del incidente padre"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 180000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$",
+          "description": "Imagen JPEG/PNG/WEBP comprimida en Base64"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Nombre del archivo de evidencia"
+        },
+        "nota": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Nota u observación específica de la fotografía"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación asignado por el servidor"
+        }
+      },
+      "required": ["ownerId", "incidentId", "dataUrl", "fileName", "createdAt"]
+    },
+    "PortableDevice": {
+      "title": "PortableDevice",
+      "description": "Dispositivo portátil de detección contra incendios asignado a rondas",
+      "type": "object",
+      "properties": {
+        "deviceCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Código del equipo portátil (ej. DET-PORT-01)"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del operador que registró el equipo"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nombre o modelo del detector portátil"
+        },
+        "tipoSensor": {
+          "type": "string",
+          "enum": [
+            "Multigas / CO",
+            "Óptico de Humo",
+            "Térmico / IR",
+            "Detector de Llama",
+            "Estación Manual Portátil"
+          ],
+          "description": "Tipo de sensor contra incendios"
+        },
+        "sectorAsignado": {
+          "type": "string",
+          "enum": [
+            "Torre 1",
+            "Torre 2",
+            "Cuerpo bajo A",
+            "Cuerpo bajo B",
+            "Cuerpo bajo C",
+            "Complejo de Sótanos",
+            "Ronda General"
+          ],
+          "description": "Sector asignado al dispositivo"
+        },
+        "estadoEquipo": {
+          "type": "string",
+          "enum": ["operativo", "mantenimiento", "alerta_calibracion"],
+          "description": "Estado operativo actual del equipo"
+        },
+        "bateriaPct": {
+          "type": "integer",
+          "description": "Porcentaje de batería disponible (0-100)"
+        },
+        "ultimaCalibracion": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Fecha de última calibración"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de creación asignado por el servidor"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp de actualización asignado por el servidor"
+        }
+      },
+      "required": [
+        "deviceCode",
+        "ownerId",
+        "nombre",
+        "tipoSensor",
+        "sectorAsignado",
+        "estadoEquipo",
+        "bateriaPct",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registro de administradores autorizados para auditoría global",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Rol de administrador"
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/incidents/{incidentId}": {
+      "schema": {
+        "$ref": "#/entities/Incident"
+      },
+      "description": "Colección principal de incidentes y activaciones de alarma del Centro Cívico"
+    },
+    "/incidents/{incidentId}/photos/{photoId}": {
+      "schema": {
+        "$ref": "#/entities/IncidentPhoto"
+      },
+      "description": "Subcolección de evidencias fotográficas comprimidas por incidente"
+    },
+    "/devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/PortableDevice"
+      },
+      "description": "Inventario de dispositivos portátiles de detección contra incendios"
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Documentos de control administrativo para supervisión de incidentes"
+    }
+  }
+}

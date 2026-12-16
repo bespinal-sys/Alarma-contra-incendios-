@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && isVerified() && (
+        request.auth.token.email == 'bespinal@gearies.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEdificio(val) {
+      return val in ['Torre 1', 'Torre 2', 'Cuerpo bajo A', 'Cuerpo bajo B', 'Cuerpo bajo C', 'Complejo de Sótanos'];
+    }
+
+    function isValidTipoAlarma(val) {
+      return val in ['Fuego / Humo', 'Intrusión / Acceso', 'Técnica / Avería', 'Médica / Evacuación', 'Falsa Alarma'];
+    }
+
+    function isValidEstadoIncidente(val) {
+      return val in ['abierto', 'en_revision', 'cerrado'];
+    }
+
+    function isValidTipoSensor(val) {
+      return val in ['Multigas / CO', 'Óptico de Humo', 'Térmico / IR', 'Detector de Llama', 'Estación Manual Portátil'];
+    }
+
+    function isValidSectorEquipo(val) {
+      return val in ['Torre 1', 'Torre 2', 'Cuerpo bajo A', 'Cuerpo bajo B', 'Cuerpo bajo C', 'Complejo de Sótanos', 'Ronda General'];
+    }
+
+    function isValidEstadoEquipo(val) {
+      return val in ['operativo', 'mantenimiento', 'alerta_calibracion'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidIncident(data) {
+      return data.keys().hasAll([
+        'incidentCode', 'ownerId', 'ownerName', 'fechaHora', 'tipo',
+        'edificio', 'nivel', 'causaDetectada', 'comunicadoCorrecto',
+        'incumplimientoProcedimiento', 'observaciones', 'estado',
+        'imageCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'incidentCode', 'ownerId', 'ownerName', 'fechaHora', 'tipo',
+        'edificio', 'nivel', 'ubicacionEspecifica', 'dispositivoId', 'lecturaSensor',
+        'causaDetectada', 'causaDetalle', 'problemaSistema', 'problemaSistemaDetalle',
+        'comunicadoCorrecto', 'comunicadoDetalle',
+        'incumplimientoProcedimiento', 'incumplimientoDetalle',
+        'observaciones', 'estado', 'imageCount', 'createdAt', 'updatedAt'
+      ])
+      && data.incidentCode is string && data.incidentCode.size() >= 4 && data.incidentCode.size() <= 32 && data.incidentCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.ownerId is string && isValidId(data.ownerId)
+      && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120
+      && data.fechaHora is string && data.fechaHora.size() >= 10 && data.fechaHora.size() <= 40 && data.fechaHora.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
+      && data.tipo is string && isValidTipoAlarma(data.tipo)
+      && data.edificio is string && isValidEdificio(data.edificio)
+      && data.nivel is string && data.nivel.size() >= 2 && data.nivel.size() <= 40
+      && (!('ubicacionEspecifica' in data) || (data.ubicacionEspecifica is string && data.ubicacionEspecifica.size() <= 160))
+      && (!('dispositivoId' in data) || (data.dispositivoId is string && data.dispositivoId.size() <= 64))
+      && (!('lecturaSensor' in data) || (data.lecturaSensor is string && data.lecturaSensor.size() <= 120))
+      && data.causaDetectada is bool
+      && (!('causaDetalle' in data) || (data.causaDetalle is string && data.causaDetalle.size() <= 500))
+      && (!('problemaSistema' in data) || data.problemaSistema is bool)
+      && (!('problemaSistemaDetalle' in data) || (data.problemaSistemaDetalle is string && data.problemaSistemaDetalle.size() <= 500))
+      && data.comunicadoCorrecto is bool
+      && (!('comunicadoDetalle' in data) || (data.comunicadoDetalle is string && data.comunicadoDetalle.size() <= 500))
+      && data.incumplimientoProcedimiento is bool
+      && (!('incumplimientoDetalle' in data) || (data.incumplimientoDetalle is string && data.incumplimientoDetalle.size() <= 500))
+      && data.observaciones is string && data.observaciones.size() >= 1 && data.observaciones.size() <= 2000
+      && data.estado is string && isValidEstadoIncidente(data.estado)
+      && data.imageCount is int && data.imageCount >= 0 && data.imageCount <= 6
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidIncidentPhoto(data, incidentId) {
+      return data.keys().hasAll(['ownerId', 'incidentId', 'dataUrl', 'fileName', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'incidentId', 'dataUrl', 'fileName', 'nota', 'createdAt'])
+      && data.ownerId is string && isValidId(data.ownerId)
+      && data.incidentId is string && data.incidentId == incidentId && isValidId(data.incidentId)
+      && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 180000 && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 140
+      && (!('nota' in data) || (data.nota is string && data.nota.size() <= 500))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidDevice(data) {
+      return data.keys().hasAll([
+        'deviceCode', 'ownerId', 'nombre', 'tipoSensor',
+        'sectorAsignado', 'estadoEquipo', 'bateriaPct', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'deviceCode', 'ownerId', 'nombre', 'tipoSensor',
+        'sectorAsignado', 'estadoEquipo', 'bateriaPct', 'ultimaCalibracion',
+        'createdAt', 'updatedAt'
+      ])
+      && data.deviceCode is string && data.deviceCode.size() >= 2 && data.deviceCode.size() <= 40 && data.deviceCode.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.ownerId is string && isValidId(data.ownerId)
+      && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 100
+      && data.tipoSensor is string && isValidTipoSensor(data.tipoSensor)
+      && data.sectorAsignado is string && isValidSectorEquipo(data.sectorAsignado)
+      && data.estadoEquipo is string && isValidEstadoEquipo(data.estadoEquipo)
+      && data.bateriaPct is int && data.bateriaPct >= 0 && data.bateriaPct <= 100
+      && (!('ultimaCalibracion' in data) || (data.ultimaCalibracion is string && data.ultimaCalibracion.size() <= 30))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /admins/{adminId} ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isVerified() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /incidents/{incidentId} ---
+    match /incidents/{incidentId} {
+      allow get: if isSignedIn() && isVerified() && isValidId(incidentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(incidentId)
+        && isValidIncident(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(incidentId)
+        && isValidIncident(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().incidentCode == existing().incidentCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().estado != 'cerrado' || isAdmin())
+        && (
+          (
+            (existing().ownerId == request.auth.uid || isAdmin()) && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'tipo', 'edificio', 'nivel', 'ubicacionEspecifica', 'dispositivoId', 'lecturaSensor',
+                'causaDetectada', 'causaDetalle', 'problemaSistema', 'problemaSistemaDetalle',
+                'comunicadoCorrecto', 'comunicadoDetalle',
+                'incumplimientoProcedimiento', 'incumplimientoDetalle',
+                'observaciones', 'estado', 'imageCount', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['imageCount', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isVerified()
+        && isValidId(incidentId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // --- Subcollection: /incidents/{incidentId}/photos/{photoId} ---
+      match /photos/{photoId} {
+        allow get: if isSignedIn()
+          && isVerified()
+          && isValidId(incidentId)
+          && isValidId(photoId)
+          && (
+            existing().ownerId == request.auth.uid
+            || get(/databases/$(database)/documents/incidents/$(incidentId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+
+        allow list: if isSignedIn()
+          && isVerified()
+          && (existing().ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && isValidId(incidentId)
+          && isValidId(photoId)
+          && isValidIncidentPhoto(incoming(), incidentId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && getAfter(/databases/$(database)/documents/incidents/$(incidentId)).data.ownerId == request.auth.uid;
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && isValidId(incidentId)
+          && isValidId(photoId)
+          && isValidIncidentPhoto(incoming(), incidentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().incidentId == existing().incidentId
+          && incoming().dataUrl == existing().dataUrl
+          && incoming().fileName == existing().fileName
+          && incoming().createdAt == existing().createdAt
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && (get(/databases/$(database)/documents/incidents/$(incidentId)).data.estado != 'cerrado' || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nota']);
+
+        allow delete: if isSignedIn()
+          && isVerified()
+          && isValidId(incidentId)
+          && isValidId(photoId)
+          && (
+            existing().ownerId == request.auth.uid
+            || get(/databases/$(database)/documents/incidents/$(incidentId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+      }
+    }
+
+    // --- Collection: /devices/{deviceId} ---
+    match /devices/{deviceId} {
+      allow get: if isSignedIn() && isVerified() && isValidId(deviceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(deviceId)
+        && isValidDevice(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(deviceId)
+        && isValidDevice(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().deviceCode == existing().deviceCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombre', 'tipoSensor', 'sectorAsignado', 'estadoEquipo',
+          'bateriaPct', 'ultimaCalibracion', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isVerified()
+        && isValidId(deviceId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}
