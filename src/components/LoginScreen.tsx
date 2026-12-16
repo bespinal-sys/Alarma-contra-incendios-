@@ -1,5 +1,6 @@
 import React from 'react';
 import { Flame, Moon, ShieldCheck, Smartphone, Sun } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginScreenProps {
   onSignIn: () => Promise<void>;
@@ -22,14 +23,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
           Centro Cívico
         </span>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          aria-label="Cambiar tema visual"
-        >
-          {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <PWAInstallButton />
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Cambiar tema visual"
+          >
+            {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       <div className="max-w-xl w-full mx-auto my-auto py-8">

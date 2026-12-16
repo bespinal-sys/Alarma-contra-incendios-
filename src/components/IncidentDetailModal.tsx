@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { exportSingleIncidentExcel } from '../lib/excelExport';
-import { fetchIncidentPhotos, updateIncidentPhotoNote } from '../services/firestoreService';
+import { fetchIncidentPhotos, updateIncidentPhotoNote } from '../services/localStoreService';
 import {
   type EstadoIncidente,
   type IncidentPhotoRecord,

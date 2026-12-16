@@ -3,7 +3,6 @@ import {
   Building2,
   ClipboardList,
   FileBarChart2,
-  LogOut,
   Moon,
   Plus,
   Radio,
@@ -18,7 +17,6 @@ interface NavigationChromeProps {
   onOpenRegister: () => void;
   darkMode: boolean;
   onToggleTheme: () => void;
-  onSignOut: () => void;
 }
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -34,7 +32,6 @@ export const TopHeader: React.FC<NavigationChromeProps> = ({
   onOpenRegister,
   darkMode,
   onToggleTheme,
-  onSignOut,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print">
@@ -93,14 +90,6 @@ export const TopHeader: React.FC<NavigationChromeProps> = ({
             aria-label="Cambiar tema"
           >
             {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
-          </button>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            aria-label="Cerrar sesión"
-          >
-            <LogOut className="w-5 h-5" />
           </button>
         </div>
       </div>

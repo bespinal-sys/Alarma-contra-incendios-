@@ -15,7 +15,7 @@ import {
   exportSingleIncidentExcel,
 } from '../lib/excelExport';
 import { compressImageToDataUrl } from '../lib/imageUtils';
-import { fetchIncidentPhotos } from '../services/firestoreService';
+import { fetchIncidentPhotos } from '../services/localStoreService';
 import {
   EDIFICIOS_META,
   type EdificioSector,
