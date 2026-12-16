@@ -26,12 +26,12 @@ jobs:
 
       - name: Instalar dependencias y compilar web
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npm run build
 
       - name: Generar proyecto Android con Capacitor
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           if [ ! -d "android" ]; then
             npx cap add android
           fi
