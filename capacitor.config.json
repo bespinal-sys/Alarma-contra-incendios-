@@ -1,0 +1,8 @@
+{
+  "appId": "com.gearies.centinelacentrocivico",
+  "appName": "Centinela Centro Civico",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
