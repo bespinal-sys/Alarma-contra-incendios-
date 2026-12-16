@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  LogOut,
   Moon,
   Sun,
   XCircle,
@@ -12,6 +19,7 @@ import { DevicesView } from './components/DevicesView';
 import { IncidentDetailModal } from './components/IncidentDetailModal';
 import { IncidentFormModal } from './components/IncidentFormModal';
 import { IncidentsView } from './components/IncidentsView';
+import { LoginScreen } from './components/LoginScreen';
 import {
   type ActiveTab,
   MobileBottomNav,
@@ -21,6 +29,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { ReportsView } from './components/ReportsView';
 import { SectorsView } from './components/SectorsView';
 import { StatsStrip } from './components/StatsStrip';
+import { auth, googleProvider, isAdminEmail } from './lib/firebase';
 import {
   createIncidentWithPhotos,
   createPortableDevice,
@@ -31,7 +40,7 @@ import {
   subscribeIncidents,
   updateIncidentStatus,
   updatePortableDevice,
-} from './services/localStoreService';
+} from './services/firestoreService';
 import {
   type DeviceDraft,
   type EdificioSector,
@@ -42,7 +51,6 @@ import {
   type PendingImage,
   type PortableDeviceRecord,
 } from './types/incidents';
-import { loadReportConfig } from './types/reportConfig';
 
 type ToastType = 'success' | 'warning' | 'error' | 'info';
 
@@ -53,6 +61,11 @@ interface ToastState {
 }
 
 export default function App() {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem('theme');
     if (saved === 'dark') return true;
@@ -61,6 +74,8 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('incidentes');
+  const [viewAllAdmin, setViewAllAdmin] = useState(false);
+
   const [incidents, setIncidents] = useState<IncidentRecord[]>([]);
   const [incidentsLoading, setIncidentsLoading] = useState(true);
   const [devices, setDevices] = useState<PortableDeviceRecord[]>([]);
@@ -73,6 +88,8 @@ export default function App() {
   const [incidentToDelete, setIncidentToDelete] = useState<IncidentRecord | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  const isAdmin = isAdminEmail(user?.email);
+
   const showToast = useCallback((message: string, type: ToastType = 'success') => {
     const id = Date.now();
     setToast({ id, message, type });
@@ -81,14 +98,36 @@ export default function App() {
     }, 3600);
   }, []);
 
+  // Theme sync
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
+  // Auth listener
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!nextUser) {
+        setIncidents([]);
+        setDevices([]);
+        setIncidentsLoading(false);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Firestore real-time subscriptions gated on authReady && uid
+  const uid = user?.uid ?? null;
+  const adminScope = isAdmin && viewAllAdmin;
+
+  useEffect(() => {
+    if (!authReady || !uid) return;
     setIncidentsLoading(true);
     const unsubIncidents = subscribeIncidents(
+      uid,
+      adminScope,
       (rows) => {
         setIncidents(rows);
         setIncidentsLoading(false);
@@ -97,14 +136,39 @@ export default function App() {
         setIncidentsLoading(false);
       },
     );
-    const unsubDevices = subscribeDevices((rows) => {
+    const unsubDevices = subscribeDevices(uid, adminScope, (rows) => {
       setDevices(rows);
     });
     return () => {
       unsubIncidents();
       unsubDevices();
     };
-  }, []);
+  }, [authReady, uid, adminScope]);
+
+  async function handleSignIn() {
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('auth/unauthorized-domain')) {
+        setAuthError(
+          `El dominio actual (${window.location.hostname}) no está autorizado en Firebase Authentication. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains o abre la app desde la URL publicada.`,
+        );
+      } else {
+        setAuthError(
+          msg || 'No se pudo completar el inicio de sesión con Google.',
+        );
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleSignOut() {
+    await signOut(auth);
+  }
 
   function openRegisterModal(sector: EdificioSector | '' = '', nivel = '') {
     setPrefillSector(sector);
@@ -112,13 +176,10 @@ export default function App() {
     setFormModalOpen(true);
   }
 
-  function getActiveOperatorName(): string {
-    const cfg = loadReportConfig();
-    return cfg.supervisionNombre.trim() || 'Operador en Campo';
-  }
-
   async function handleCreateIncident(draft: IncidentDraft, images: PendingImage[]) {
-    const code = await createIncidentWithPhotos(getActiveOperatorName(), draft, images);
+    if (!uid) return;
+    const ownerName = user?.displayName || user?.email?.split('@')[0] || 'Operador';
+    const code = await createIncidentWithPhotos(uid, ownerName, draft, images);
     setFormModalOpen(false);
     showToast(`Incidente ${code} guardado correctamente.`);
   }
@@ -140,7 +201,8 @@ export default function App() {
   }
 
   async function handleCreateDevice(draft: DeviceDraft) {
-    await createPortableDevice(draft);
+    if (!uid) return;
+    await createPortableDevice(uid, draft);
     showToast('Dispositivo portátil registrado.');
   }
 
@@ -155,12 +217,14 @@ export default function App() {
   }
 
   async function handleSeedDemo() {
+    if (!uid) return;
     const alreadySeeded = incidents.some((i) => i.incidentCode === 'ALM-849102');
     if (alreadySeeded) {
       showToast('Los datos de demostración ya fueron cargados.', 'info');
       return;
     }
-    await seedDemoData(getActiveOperatorName());
+    const ownerName = user?.displayName || user?.email?.split('@')[0] || 'Brigada';
+    await seedDemoData(uid, ownerName);
     showToast('Datos de demostración agregados correctamente.');
   }
 
@@ -220,6 +284,28 @@ export default function App() {
     showToast('Exportación CSV generada.');
   }
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          Verificando sesión...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <LoginScreen
+        onSignIn={handleSignIn}
+        loading={authLoading}
+        errorMessage={authError}
+        darkMode={darkMode}
+        onToggleTheme={() => setDarkMode((d) => !d)}
+      />
+    );
+  }
+
   const selectedIncident =
     incidents.find((item) => item.id === selectedIncidentId) || null;
 
@@ -231,38 +317,62 @@ export default function App() {
         onOpenRegister={() => openRegisterModal()}
         darkMode={darkMode}
         onToggleTheme={() => setDarkMode((d) => !d)}
+        onSignOut={() => void handleSignOut()}
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
-        {/* Barra secundaria de contexto */}
+        {/* Barra secundaria de contexto y preferencias (fuera de TopBar) */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 no-print">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-800 dark:text-slate-200">
-              Centro Cívico
+              {user.displayName || user.email}
             </span>
             <span aria-hidden="true">·</span>
-            <span>Control Portátil contra Incendios</span>
+            <span>Centro de Control Portátil contra Incendios</span>
+            {isAdmin && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => setViewAllAdmin((v) => !v)}
+                  className="font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                >
+                  {viewAllAdmin ? 'Viendo todos los operadores' : 'Ver todos los operadores'}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
             <PWAInstallButton />
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              className="hidden md:inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
-            >
-              {darkMode ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Tema Claro</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5" />
-                  <span>Tema Oscuro</span>
-                </>
-              )}
-            </button>
+            <div className="hidden md:flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                {darkMode ? (
+                  <>
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Tema Claro</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3.5 h-3.5" />
+                    <span>Tema Oscuro</span>
+                  </>
+                )}
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Salir</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -323,7 +433,7 @@ export default function App() {
 
       <IncidentDetailModal
         incident={selectedIncident}
-        isAdmin={true}
+        isAdmin={isAdmin}
         onClose={() => setSelectedIncidentId(null)}
         onUpdateStatus={handleUpdateIncidentStatus}
         onNotify={showToast}
